@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.5: glued keyboard packets no longer repeat attacks
+
+- When a glued 64-byte keyboard packet was split, its repeated padding chunks recreated press edges, so pressing a key (e.g. W) made the character attack on its own and the mouse seemed ignored. Identical consecutive chunks are now skipped. Stellar Blade mouse map also swapped so left click is the heavy attack and right click the light one, matching PC feel.
+
 ## v0.28.4: two mice no longer fight over ownership
 
 - With two mice connected, ownership ping-ponged every few seconds (one mouse's reports rejected while the other moved), which felt like camera dropouts and wrong buttons. The steal timer is now 15 s, so the first mouse that moves keeps control until it is silent for 15 s. Best still: unplug the second mouse.

@@ -14,8 +14,8 @@
     "https://samurai-gamers.com/stellar-blade/sblade-how-to-lock-on/"
   ],
   "actions": [
-    {"label": "Ataque rápido", "ps5": "SQUARE", "pc": ["MOUSE1", ""]},
-    {"label": "Ataque fuerte", "ps5": "TRIANGLE", "pc": ["MOUSE2", ""]},
+    {"label": "Ataque rápido", "ps5": "SQUARE", "pc": ["MOUSE2", ""]},
+    {"label": "Ataque fuerte", "ps5": "TRIANGLE", "pc": ["MOUSE1", ""]},
     {"label": "Saltar", "ps5": "CROSS", "pc": ["SPACE", ""]},
     {"label": "Esquivar / correr (mantener)", "ps5": "CIRCLE", "pc": ["LSHIFT", ""]},
     {"label": "Bloquear / parry", "ps5": "L1", "pc": ["E", ""]},

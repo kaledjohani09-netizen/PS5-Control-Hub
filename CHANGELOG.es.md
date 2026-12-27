@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.5: los paquetes de teclado pegados ya no repiten ataques
+
+- Al dividir un paquete pegado de 64 bytes, los fragmentos repetidos recreaban pulsaciones, así que al presionar una tecla la personaje atacaba sola. Ahora se omiten fragmentos idénticos consecutivos.
+
 ## v0.28.4: dos mice ya no pelean por la propiedad
 
 - Con dos mice conectados, la propiedad cambiaba cada pocos segundos y se sentía como cortes de cámara y botones equivocados. El temporizador de robo ahora es de 15 s. Mejor aún: desconecta el segundo mouse.

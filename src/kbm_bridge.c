@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.4"
+#define KBM_VERSION "0.28.5"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -873,6 +873,8 @@ typedef struct {
     KbmMouseFmt mfmt;        /* mice that don't send boot reports (issue #4) */
     int has_mouse;           /* this device also has a mouse interface */
     int kb_drop_logged;      /* non-boot keyboard reports ignored (issue #5) */
+    uint8_t kb_last[8];      /* last 8-byte chunk fed (glued-packet dedupe) */
+    int kb_last_valid;
 } KbmSinkCtx;
 
 static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns) {
@@ -893,6 +895,12 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         }
         int any_active = 0;
         for (uint32_t off = 0; off < len; off += 8) {
+            /* Skip chunks identical to the previous one: the receiver pads
+             * with repeats, and feeding them re-creates press edges that
+             * look like the character attacking on its own. */
+            if (c->kb_last_valid && memcmp(c->kb_last, buf + off, 8) == 0) continue;
+            memcpy(c->kb_last, buf + off, 8);
+            c->kb_last_valid = 1;
             int r = on_report(user, kind, buf + off, 8, t_ns);
             if (r > 0) any_active = 1;
         }
