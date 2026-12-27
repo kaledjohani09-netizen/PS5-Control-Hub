@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.7: held keys from glued packets now reach the game (WASD moves)
+
+- On the `1a2c:7fff` receiver a 64-byte packet is one report padded/repeated (press chunk, repeats, release chunk), not eight reports. Feeding every chunk at one timestamp meant the key was never held in any injected frame, so WASD never moved the character while edge-triggered keys (F6/F11) still worked. Now only the last distinct chunk of each packet is fed as the current state, so a held key stays down across packets until the receiver sends its release.
+
 ## v0.28.6: the 1a2c:7fff receiver's phantom mouse no longer fakes attacks
 
 - The AULA 2.4G receiver (`1a2c:7fff`, FW 14.23) mirrors its keyboard packets on its mouse endpoint too (packets starting `01`/`03`). Read as mouse reports those look like permanently held left/right buttons: the character auto-attacks with no input, WASD looks like attacks, and the phantom owner rejects the real mouse 100% so the camera dies. That mouse endpoint is now never opened. A second mouse's real motion also steals the camera at once (button-only reports still never steal, so two live mice cannot ping-pong). A saved pre-v0.28.5 Stellar Blade mouse map in config.ini is fixed automatically on load.

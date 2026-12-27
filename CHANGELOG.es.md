@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.7: las teclas mantenidas de paquetes pegados ahora llegan al juego (WASD mueve)
+
+- En el receptor `1a2c:7fff`, un paquete de 64 bytes es un informe rellenado/repetido (fragmento de pulsación, repeticiones, fragmento de liberación), no ocho informes. Alimentar todos los fragmentos con la misma marca de tiempo hacía que ninguna tecla quedara mantenida en ningún fotograma inyectado, así que WASD nunca movía al personaje aunque las teclas de borde (F6/F11) funcionaban. Ahora solo se alimenta el último fragmento distinto de cada paquete como estado actual.
+
 ## v0.28.6: el mouse fantasma del receptor 1a2c:7fff ya no finge ataques
 
 - El receptor AULA 2.4G (`1a2c:7fff`, FW 14.23) repite sus paquetes de teclado en su endpoint de mouse (paquetes que empiezan con `01`/`03`). Leídos como mouse parecen botones permanentemente pulsados: la personaje ataca sola, WASD parece ataques y el propietario fantasma rechaza el mouse real al 100%. Ese endpoint ya no se abre. El movimiento real de un segundo mouse también recupera la cámara al instante.

@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.6"
+#define KBM_VERSION "0.28.7"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -889,28 +889,32 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     uint8_t fixed[4];
     /* Glued boot reports: some receivers (1a2c:7fff on FW 14.23) return one
      * 64-byte packet holding eight 8-byte boot keyboard reports back to
-     * back. Split it and feed each report in order (same timestamp), so
-     * presses/releases survive instead of being dropped as "macro keys".
-     * Only the LAST chunk matters for held keys; earlier chunks give the
-     * press/release edges in between. */
+     * back. The packet is NOT eight reports: on this receiver it is ONE
+     * report padded/repeated to 64 bytes (press chunk, then the same chunk,
+     * then a release chunk, then padding -- see the v0.28.5 log: every key
+     * arrived as press+release inside a single packet). Feeding all chunks
+     * in order at one timestamp means the inject thread (250 Hz) never sees
+     * the key held: movement keys produce no frame, so WASD never moves
+     * the character (buttons still edge-trigger, which is why F6/F11
+     * worked). So: feed only the LAST DISTINCT chunk of the packet as the
+     * current state. A key held across packets stays down; the receiver's
+     * own release chunk (last distinct) lifts it. Identical consecutive
+     * chunks are still skipped (v0.28.5). */
     if (kind == KBM_KIND_KEYBOARD && len > 8 && len % 8 == 0 && len <= 64) {
         if (!c->kb_drop_logged) {
             c->kb_drop_logged = 1;
             KLOG("worker %d: splitting %u-byte glued keyboard reports into %u boot reports\n",
                  c->owner, (unsigned)len, (unsigned)(len / 8));
         }
-        int any_active = 0;
+        const uint8_t *last_chunk = NULL;
         for (uint32_t off = 0; off < len; off += 8) {
-            /* Skip chunks identical to the previous one: the receiver pads
-             * with repeats, and feeding them re-creates press edges that
-             * look like the character attacking on its own. */
             if (c->kb_last_valid && memcmp(c->kb_last, buf + off, 8) == 0) continue;
             memcpy(c->kb_last, buf + off, 8);
             c->kb_last_valid = 1;
-            int r = on_report(user, kind, buf + off, 8, t_ns);
-            if (r > 0) any_active = 1;
+            last_chunk = buf + off;
         }
-        return any_active ? 1 : 0;
+        if (!last_chunk) return 0;   /* pure padding repeat: state unchanged */
+        return on_report(user, kind, last_chunk, 8, t_ns);
     }
     if (kind == KBM_KIND_KEYBOARD && kbm_keyboard_ignore(len, c->has_mouse)) {
         if (!c->kb_drop_logged) {
