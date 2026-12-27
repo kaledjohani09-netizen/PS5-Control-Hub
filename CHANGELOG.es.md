@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.1: receptores de teclado que rechazan SET_PROTOCOL
+
+- Algunos receptores combinados (p. ej. `1a2c:7fff` en firmware 14.23) rechazan todo `SET_PROTOCOL(boot)` con EIO aunque ya envían informes boot de 8 bytes. El worker se rendía, reintentaba para siempre y nunca se creaba el mando virtual (`vda=0`), así que no funcionaban ni el teclado ni el mouse aunque llegaban informes del mouse. Ahora: si el SET es rechazado pero `GET_PROTOCOL` dice boot (0) o no responde (-1), el worker continúa; y si la mitad del teclado aún falla, sigue solo con el mouse en vez de morir. Los informes se siguen validando, así que un dispositivo atascado en report protocol sigue fallando de forma segura.
+
 ## v0.28: firmware 14.xx
 
 - **Soporte para firmware 14.00 a 14.42** (issue #10). Hasta v0.27 Control Hub se compilaba con un Payload SDK que llegaba hasta 13.60, así que en 14.xx se cerraba antes de hacer nada y el ícono quedaba en pantalla negra. Ahora se compila con el SDK de diciembre de 2026, que agrega 14.00–14.42. **Todavía no probado en una consola 14.xx.**
@@ -402,4 +406,3 @@ Las correspondencias de PS para RE2R salen de guías de controles de PS4. Si alg
 ## v0.5 y anteriores
 
 - Primeras versiones: lectura del receptor Logitech como teclado y mouse de arranque (boot protocol) y traducción a un DualSense virtual de Ghostcontrol. Tenían retraso de entrada y un corte a los 10 minutos (watchdog), corregidos en v0.6 y v0.7.
-

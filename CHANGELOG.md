@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.1: keyboard receivers that refuse SET_PROTOCOL
+
+- Some combo receivers (e.g. `1a2c:7fff` on firmware 14.23) STALL every `SET_PROTOCOL(boot)` with EIO while already sending plain 8-byte boot reports. The worker gave up, retried forever, and no virtual pad was ever created (`vda=0`), so neither keyboard nor mouse worked even though mouse reports arrived. Now: if the SET is refused but `GET_PROTOCOL` says boot (0) or does not answer (-1), the worker continues; and if the keyboard half still fails, it runs mouse-only instead of dying. Reports stay validated downstream, so a device stuck in report protocol still fails safe.
+
 ## v0.28: firmware 14.xx
 
 - **Firmware 14.00 to 14.42 supported** (issue #10). Up to v0.27 Control Hub was built with a Payload SDK that stopped at 13.60, so on 14.xx it quit before doing anything and the icon stayed on a black screen. It's now built with the December 2026 SDK, which adds 14.00–14.42. **Not tested on a 14.xx console yet.**

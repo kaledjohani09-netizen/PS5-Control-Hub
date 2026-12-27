@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28"
+#define KBM_VERSION "0.28.1"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -818,9 +818,23 @@ static int get_protocol(int fd, int iface) {
 }
 /* SET_PROTOCOL(boot) and check it stuck (a PS5 driver that was still attaching
  * may have switched the interface back to report protocol). 0 ok. */
+/* Some receivers (e.g. 1a2c:7fff, seen on FW 14.23) STALL every SET_PROTOCOL
+ * with EIO but already send plain 8-byte boot reports, so requiring the SET
+ * to succeed loops forever and no virtual pad is ever created. If the SET is
+ * refused but GET_PROTOCOL says boot (0) or does not answer (-1), trust that
+ * and continue; reports are still validated downstream. */
 static int ensure_boot_protocol(int fd, int iface, const char *what) {
     for (int attempt = 1; attempt <= 4; ++attempt) {
-        if (set_boot_protocol(fd, iface) != 0) { KLOG("SET_PROTOCOL %s try %d errno=%d\n", what, attempt, errno); sleep_ns(100000000ull); continue; }
+        if (set_boot_protocol(fd, iface) != 0) {
+            KLOG("SET_PROTOCOL %s try %d errno=%d\n", what, attempt, errno);
+            int p0 = get_protocol(fd, iface);
+            if (p0 == 0 || p0 == -1) {
+                KLOG("SET_PROTOCOL %s refused but GET_PROTOCOL=%d (boot/unknown): continuing, device already sends boot reports\n", what, p0);
+                return 0;
+            }
+            sleep_ns(100000000ull);
+            continue;
+        }
         int p = get_protocol(fd, iface);
         if (p == 0 || p == -1) {          /* -1: device doesn't answer GET_PROTOCOL; trust the SET */
             if (attempt > 1) KLOG("SET_PROTOCOL %s: boot after %d tries\n", what, attempt);
@@ -1084,8 +1098,22 @@ static void *device_thread(void *arg) {
     }
     if (kbm_usbfs_init(u, fd, sys_ioctl, on_report, &ctx) != 0) { KLOG("FS_INIT errno=%d\n", errno); goto done; }
     have_fs = 1;
-    if (l->keyboard_iface >= 0 && ensure_boot_protocol(fd, l->keyboard_iface, "kb") != 0) { KLOG("keyboard won't stay in boot protocol\n"); goto done; }
-    if (l->mouse_iface >= 0 && ensure_boot_protocol(fd, l->mouse_iface, "mouse") != 0) { KLOG("mouse won't stay in boot protocol\n"); goto done; }
+    /* Fallback (1a2c:7fff on FW 14.23): if the keyboard half refuses boot
+     * protocol, do not kill the whole worker -- that also kills a healthy
+     * mouse on the same receiver (mouse reports arrive, keyboard=0, vda=0).
+     * Run mouse-only instead; if there is no mouse, give up as before. */
+    int kb_ok = 1, mouse_ok = 1;
+    if (l->keyboard_iface >= 0 && ensure_boot_protocol(fd, l->keyboard_iface, "kb") != 0) {
+        KLOG("keyboard won't stay in boot protocol\n");
+        kb_ok = 0;
+    }
+    if (l->mouse_iface >= 0 && ensure_boot_protocol(fd, l->mouse_iface, "mouse") != 0) {
+        KLOG("mouse won't stay in boot protocol\n");
+        mouse_ok = 0;
+    }
+    if (!kb_ok && !mouse_ok) goto done;
+    if (!kb_ok) KLOG("worker %d: keyboard unusable, continuing MOUSE-ONLY\n", w->idx);
+    if (!mouse_ok) KLOG("worker %d: mouse unusable, continuing KEYBOARD-ONLY\n", w->idx);
     {
         int a = l->keyboard_iface, b = l->mouse_iface;
         int kd = a >= 0 && ioctl(fd, USB_IFACE_DRIVER_ACTIVE, &a) == 0;
@@ -1119,13 +1147,13 @@ static void *device_thread(void *arg) {
     }
     {
         int idx = 0;
-        if (l->keyboard_ep >= 0 && kbm_usbfs_open_ep(u, idx++, (uint8_t)l->keyboard_ep, KBM_KIND_KEYBOARD) != 0) { KLOG("FS_OPEN kb errno=%d\n", errno); goto done; }
-        if (l->mouse_ep >= 0 && kbm_usbfs_open_ep(u, idx++, (uint8_t)l->mouse_ep, KBM_KIND_MOUSE) != 0) { KLOG("FS_OPEN mouse errno=%d\n", errno); goto done; }
+        if (kb_ok && l->keyboard_ep >= 0 && kbm_usbfs_open_ep(u, idx++, (uint8_t)l->keyboard_ep, KBM_KIND_KEYBOARD) != 0) { KLOG("FS_OPEN kb errno=%d\n", errno); goto done; }
+        if (mouse_ok && l->mouse_ep >= 0 && kbm_usbfs_open_ep(u, idx++, (uint8_t)l->mouse_ep, KBM_KIND_MOUSE) != 0) { KLOG("FS_OPEN mouse errno=%d\n", errno); goto done; }
     }
     for (int i = 0; i < u->n_ep; ++i)
         if (kbm_usbfs_arm(u, i) < 0) { KLOG("initial arm %d errno=%d\n", i, errno); goto done; }
     KLOG("USB boot HID v" KBM_VERSION " ready: %s%s%s req=%u/%u%s\n", w->path,
-         l->keyboard_ep >= 0 ? " keyboard" : "", l->mouse_ep >= 0 ? " mouse" : "",
+         (kb_ok && l->keyboard_ep >= 0) ? " keyboard" : "", (mouse_ok && l->mouse_ep >= 0) ? " mouse" : "",
          u->ep[0].req_len, u->n_ep > 1 ? u->ep[1].req_len : 0, KBM_DIAG_ONLY ? " [DIAG: no virtual pad]" : "");
     pthread_mutex_lock(&g_lock);
     g_rt.receiver = 1;
