@@ -47,6 +47,7 @@
 #include <sys/sysctl.h>
 #include <time.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <dev/usb/usb.h>
 #include <dev/usb/usb_endian.h>
 #include <dev/usb/usb_ioctl.h>
@@ -55,7 +56,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.7"
+#define KBM_VERSION "0.28.8"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -881,6 +882,7 @@ typedef struct {
     int kb_drop_logged;      /* non-boot keyboard reports ignored (issue #5) */
     uint8_t kb_last[8];      /* last 8-byte chunk fed (glued-packet dedupe) */
     int kb_last_valid;
+    unsigned kb_raw_logged;  /* glued packets dumped raw (v0.28.8, first few) */
 } KbmSinkCtx;
 
 static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns) {
@@ -896,25 +898,55 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
      * in order at one timestamp means the inject thread (250 Hz) never sees
      * the key held: movement keys produce no frame, so WASD never moves
      * the character (buttons still edge-trigger, which is why F6/F11
-     * worked). So: feed only the LAST DISTINCT chunk of the packet as the
-     * current state. A key held across packets stays down; the receiver's
-     * own release chunk (last distinct) lifts it. Identical consecutive
-     * chunks are still skipped (v0.28.5). */
+     * worked). v0.28.7 fed only the last distinct chunk, but the receiver
+     * sends the release chunk inside the SAME packet (press, repeats,
+     * release, padding), so the state still ended released within one
+     * packet and WASD never moved. v0.28.8: compare against the last chunk
+     * actually FED (kb_last), not the last chunk scanned: latch the LAST
+     * NON-EMPTY distinct chunk as the held state, so a release chunk that
+     * follows a press in the same packet does not lift it yet, while a
+     * later packet whose last distinct chunk is empty (and differs from
+     * what was fed) still lifts it. Identical consecutive chunks are
+     * still skipped (v0.28.5). */
     if (kind == KBM_KIND_KEYBOARD && len > 8 && len % 8 == 0 && len <= 64) {
         if (!c->kb_drop_logged) {
             c->kb_drop_logged = 1;
             KLOG("worker %d: splitting %u-byte glued keyboard reports into %u boot reports\n",
                  c->owner, (unsigned)len, (unsigned)(len / 8));
         }
+        if (c->kb_raw_logged < 6) {   /* v0.28.8: prove the packet shape on the real console */
+            ++c->kb_raw_logged;
+            char hex[3 * 64 + 1];
+            int hp = 0;
+            for (uint32_t i = 0; i < len; ++i) hp += snprintf(hex + hp, sizeof(hex) - hp, "%02x ", buf[i]);
+            KLOG("worker %d: glued-packet raw #%u len=%u: %s\n", c->owner, c->kb_raw_logged, (unsigned)len, hex);
+        }
         const uint8_t *last_chunk = NULL;
+        const uint8_t *last_nonempty = NULL;
+        uint8_t scan_last[8];
+        int scan_valid = c->kb_last_valid;
+        if (scan_valid) memcpy(scan_last, c->kb_last, 8);
         for (uint32_t off = 0; off < len; off += 8) {
-            if (c->kb_last_valid && memcmp(c->kb_last, buf + off, 8) == 0) continue;
-            memcpy(c->kb_last, buf + off, 8);
-            c->kb_last_valid = 1;
+            if (scan_valid && memcmp(scan_last, buf + off, 8) == 0) continue;
+            memcpy(scan_last, buf + off, 8);
+            scan_valid = 1;
             last_chunk = buf + off;
+            int any = buf[off] != 0;
+            for (int j = 2; j < 8; ++j) any |= buf[off + j] != 0;
+            if (any) last_nonempty = buf + off;
         }
         if (!last_chunk) return 0;   /* pure padding repeat: state unchanged */
-        return on_report(user, kind, last_chunk, 8, t_ns);
+        /* Latch the press: if this packet pressed something, end the packet
+         * in the pressed state even if the receiver already appended the
+         * release chunk. A packet with no press ends in its last distinct
+         * chunk (the real release, which lifts held keys). */
+        const uint8_t *feed = last_nonempty ? last_nonempty : last_chunk;
+        int rc = on_report(user, kind, feed, 8, t_ns);
+        if (rc >= 0) {   /* remember what was FED, not what was scanned */
+            memcpy(c->kb_last, feed, 8);
+            c->kb_last_valid = 1;
+        }
+        return rc;
     }
     if (kind == KBM_KIND_KEYBOARD && kbm_keyboard_ignore(len, c->has_mouse)) {
         if (!c->kb_drop_logged) {
@@ -2445,6 +2477,32 @@ void kbm_bridge_dsoff_result(uint64_t id, int rc) {
                             "Control Hub: couldn't turn your DualSense off. Turn it off by hand (PS button > Accessories)"));
 }
 
+/* v0.28.8: Bluetooth keyboards/mice pair with the PS5 system, never with
+ * this payload: the bridge only reads USB devices (/dev/ugen*). On PS5
+ * firmware there is no userland HID-over-Bluetooth node to read, so a
+ * Bluetooth keyboard can never drive the game through Control Hub. Log
+ * what /dev actually offers once at startup so a "Bluetooth doesn't
+ * work" report is answered from the log, not guessed. */
+static void log_bluetooth_probe(void) {
+    const char *dirs[] = { "/dev", "/dev/bthid", "/dev/bluetooth" };
+    int found = 0;
+    for (size_t d = 0; d < sizeof(dirs) / sizeof(dirs[0]); ++d) {
+        DIR *dp = opendir(dirs[d]);
+        if (!dp) continue;
+        struct dirent *de;
+        while ((de = readdir(dp)) != NULL) {
+            const char *n = de->d_name;
+            if (strstr(n, "bthid") || strstr(n, "bluetooth") || strstr(n, "bt_hid") || strstr(n, "uhid")) {
+                KLOG("DEV bluetooth probe: %s/%s\n", dirs[d], n);
+                ++found;
+            }
+        }
+        closedir(dp);
+    }
+    KLOG("DEV bluetooth: %d HID-over-Bluetooth node(s) in /dev (Control Hub reads USB /dev/ugen* only; "
+         "Bluetooth keyboards/mice pair with the PS5 system, not with this payload)\n", found);
+}
+
 /* ---------------------------------------------------------------- public */
 int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     if (!inject) return -1;
@@ -2465,6 +2523,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     load_config();
     read_launch_hint();
     ds_scan_msgbuf();
+    log_bluetooth_probe();   /* v0.28.8: USB-only, answered from the log */
     {
         int id = -1;
         int rc = sceSystemServiceParamGetInt(KBM_SYS_PARAM_LANG, &id);

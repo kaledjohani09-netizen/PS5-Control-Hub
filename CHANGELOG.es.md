@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.8: el receptor `1a2c:7fff` mantiene las teclas pulsadas (WASD inalámbrico mueve) — BUILD DE PRUEBA
+
+- El receptor AULA 2.4G (`1a2c:7fff`, FW 14.23) envía cada evento de tecla como UN paquete de 64 bytes que ya contiene pulsación + repeticiones + liberación. v0.28.7 alimentaba solo el último fragmento distinto, así que el estado terminaba liberado dentro del mismo paquete y WASD nunca movía (las teclas de borde como F6/F11 sí funcionaban, y el mismo teclado por cable funcionaba bien — confirmado en la consola real). v0.28.8 compara los fragmentos contra el último fragmento realmente **alimentado** y mantiene el último fragmento no vacío de cada paquete como estado pulsado; un paquete posterior cuyo último fragmento distinto está vacío lo levanta. Los seis primeros paquetes pegados también se vuelcan en bruto al registro (`glued-packet raw`) para probar la forma del paquete desde la consola, no adivinarla. Al iniciar también se registran los nodos HID-over-Bluetooth en `/dev` (`DEV bluetooth`): Control Hub lee solo USB (`/dev/ugen*`); los teclados Bluetooth se enlazan con el sistema de la PS5, nunca con este payload. **Sin probar en hardware: esta es la build para probar el receptor inalámbrico.**
+
 ## v0.28.7: las teclas mantenidas de paquetes pegados ahora llegan al juego (WASD mueve)
 
 - En el receptor `1a2c:7fff`, un paquete de 64 bytes es un informe rellenado/repetido (fragmento de pulsación, repeticiones, fragmento de liberación), no ocho informes. Alimentar todos los fragmentos con la misma marca de tiempo hacía que ninguna tecla quedara mantenida en ningún fotograma inyectado, así que WASD nunca movía al personaje aunque las teclas de borde (F6/F11) funcionaban. Ahora solo se alimenta el último fragmento distinto de cada paquete como estado actual.
