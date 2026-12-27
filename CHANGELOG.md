@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.4: two mice no longer fight over ownership
+
+- With two mice connected, ownership ping-ponged every few seconds (one mouse's reports rejected while the other moved), which felt like camera dropouts and wrong buttons. The steal timer is now 15 s, so the first mouse that moves keeps control until it is silent for 15 s. Best still: unplug the second mouse.
+
 ## v0.28.3: glued 64-byte keyboard reports are split into boot reports
 
 - Some receivers (e.g. `1a2c:7fff` on firmware 14.23) return one 64-byte packet containing eight 8-byte boot keyboard reports back to back. They were dropped as non-boot "macro" reports, so the keyboard never worked even though reports arrived (`act=0` always). Now such packets are split and fed report-by-report, so presses and releases survive. Mouse-owner steal time raised to 4 s to reduce ping-pong between two mice on the same console.

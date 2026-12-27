@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.4: dos mice ya no pelean por la propiedad
+
+- Con dos mice conectados, la propiedad cambiaba cada pocos segundos y se sentía como cortes de cámara y botones equivocados. El temporizador de robo ahora es de 15 s. Mejor aún: desconecta el segundo mouse.
+
 ## v0.28.3: los informes de teclado pegados de 64 bytes se dividen en informes boot
 
 - Algunos receptores (p. ej. `1a2c:7fff` en firmware 14.23) devuelven un paquete de 64 bytes con ocho informes boot de teclado de 8 bytes seguidos. Se descartaban como informes macro no boot, así que el teclado nunca funcionaba aunque llegaban informes (`act=0` siempre). Ahora esos paquetes se dividen y se alimentan informe por informe.
