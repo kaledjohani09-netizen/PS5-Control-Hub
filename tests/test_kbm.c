@@ -61,12 +61,12 @@ static void test_re2r_defaults(void) {
     kbm_disconnect(&e, 0);
     kbm_frame(&e, MS(5), &f);
     assert(f.buttons == 0 && f.l2 == 0);
-    kb(&e, 0x08, 0, 0);                             /* left Windows key */
+    kb(&e, 0, 0x3B, 0);                             /* F2 = PS/home (v0.28.9) */
     kbm_frame(&e, MS(6), &f);
     assert(f.buttons == KBM_BTN_PS);
-    kb(&e, 0x80, 0, 0);                             /* right Windows key */
+    kb(&e, 0, 0, 0);                                /* released */
     kbm_frame(&e, MS(7), &f);
-    assert(f.buttons == KBM_BTN_PS);
+    assert(f.buttons == 0);
 }
 
 static void test_requiem_wheel(void) {
@@ -508,11 +508,11 @@ static void test_ps_menu(void) {
     /* PS key presses are counted (the bridge switches game <-> menu profile on them) */
     {
         KbmEngine g; kbm_init(&g); load_profile(&g, &c, "gta5");
-        kb(&g, 0x08, 0, 0); kb(&g, 0, 0, 0);                 /* left Windows (modifier bit 3) */
+        kb(&g, 0, 0x3B, 0); kb(&g, 0, 0, 0);                 /* F2 = PS/home (v0.28.9) */
         assert(g.ps_presses == 1);
-        kb(&g, 0x08, 0, 0); kbm_frame(&g, 1, &f); assert(f.buttons & KBM_BTN_PS); kb(&g, 0, 0, 0);
+        kb(&g, 0, 0x3B, 0); kbm_frame(&g, 1, &f); assert(f.buttons & KBM_BTN_PS); kb(&g, 0, 0, 0);
         assert(g.ps_presses == 2);
-        g.pointer_mode = 1; kb(&g, 0x08, 0, 0); kb(&g, 0, 0, 0);
+        g.pointer_mode = 1; kb(&g, 0, 0x3B, 0); kb(&g, 0, 0, 0);
         assert(g.ps_presses == 2);                           /* browser (pointer mode): not counted */
     }
     /* a game profile keeps the mouse on the camera */

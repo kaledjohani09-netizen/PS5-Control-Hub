@@ -23,3 +23,10 @@ int kbm_migrate_settings(const char *old_dir, const char *new_dir, char *msg, si
  * to parse, and return 1. Anything else (already fixed, user-customised)
  * is left untouched. The caller saves the config back so it happens once. */
 int kbm_fix_stale_stellar_map(char *text);
+
+/* v0.28.9: the PS/home button default moved from LGUI,RGUI (Windows keys)
+ * to F2. A saved config.ini still carries key.ps=LGUI,RGUI per profile;
+ * rewrite that exact value to key.ps=F2,NONE in the in-memory text and
+ * return how many sections changed. Anything customised is untouched.
+ * The caller saves the config back so it happens once. */
+int kbm_fix_ps_home_f2(char *text);

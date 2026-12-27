@@ -20,7 +20,7 @@ test_gta6_sim: test_gta6_sim.c ../src/kbm_gta6.c $(CORE) fake_ps5/ps5/kernel.h |
 test: all
 	./test_kbm
 	./test_gta6_sim > gta6_sim.log && tail -1 gta6_sim.log
-	python3 -c "import json;d=json.load(open('config_test.json'));e=d['edit'];assert len(d['profiles'])>=7 and e['id']=='requiem' and any(a['id']=='ps' and a['keys']==['LGUI','RGUI'] for a in e['actions']);print('PASS: config JSON parses,',len(d['profiles']),'profiles')"
+	python3 -c "import json;d=json.load(open('config_test.json'));e=d['edit'];assert len(d['profiles'])>=7 and e['id']=='requiem' and any(a['id']=='ps' and a['keys']==['F2',''] for a in e['actions']);print('PASS: config JSON parses,',len(d['profiles']),'profiles')"
 	./test_usbfs
 clean:
 	rm -f test_kbm test_usbfs test_gta6_sim gta6_sim.log config_test.json host_server host_config.ini ui_*.png

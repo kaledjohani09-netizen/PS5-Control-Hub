@@ -549,7 +549,7 @@
    "label": "Cámara libre (VI-Patch)",
    "ps5": "R3+DPAD_LEFT",
    "pc": [
-    "F2",
+    "KP1",
     ""
    ],
    "layer": "both"

@@ -26,7 +26,7 @@
     {"label": "Hechizo 3", "ps5": "R2+CIRCLE", "pc": ["3", ""]},
     {"label": "Hechizo 4", "ps5": "R2+CROSS", "pc": ["4", ""]},
     {"label": "Set de hechizos 1", "ps5": "R2+DPAD_UP", "pc": ["F1", ""]},
-    {"label": "Set de hechizos 2", "ps5": "R2+DPAD_RIGHT", "pc": ["F2", ""]},
+    {"label": "Set de hechizos 2", "ps5": "R2+DPAD_RIGHT", "pc": ["F5", ""]},
     {"label": "Set de hechizos 3", "ps5": "R2+DPAD_DOWN", "pc": ["F3", ""]},
     {"label": "Set de hechizos 4", "ps5": "R2+DPAD_LEFT", "pc": ["F4", ""]},
     {"label": "Magia antigua", "ps5": "L1+R1", "pc": ["X", ""]},

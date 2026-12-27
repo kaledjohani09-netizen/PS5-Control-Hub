@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.9: F2 ahora es el botón PS/home (abre el menú de juegos de la PS5)
+
+- Solicitado en la consola FW 14.23 del tester: el botón PS/home ahora usa **F2** por defecto en todos los perfiles (antes las teclas Windows LGUI/RGUI, que muchos teclados/receptores nunca envían). Un `config.ini` guardado con el antiguo `key.ps=LGUI,RGUI` se reescribe a `key.ps=F2,NONE` automáticamente al cargar. Las dos acciones integradas que usaban F2 pasan a teclas libres: la cámara libre de GTA VI ahora es **KP1** y el set de hechizos 2 de Hogwarts ahora es **F5**. Incluye el arreglo del receptor inalámbrico de v0.28.8 (teclas mantenidas desde paquetes pegados de 64 bytes, registro bruto de paquetes y sondeo Bluetooth al iniciar). **Sin probar en hardware: esta es la build para probar el receptor inalámbrico y F2.**
+
 ## v0.28.8: el receptor `1a2c:7fff` mantiene las teclas pulsadas (WASD inalámbrico mueve) — BUILD DE PRUEBA
 
 - El receptor AULA 2.4G (`1a2c:7fff`, FW 14.23) envía cada evento de tecla como UN paquete de 64 bytes que ya contiene pulsación + repeticiones + liberación. v0.28.7 alimentaba solo el último fragmento distinto, así que el estado terminaba liberado dentro del mismo paquete y WASD nunca movía (las teclas de borde como F6/F11 sí funcionaban, y el mismo teclado por cable funcionaba bien — confirmado en la consola real). v0.28.8 compara los fragmentos contra el último fragmento realmente **alimentado** y mantiene el último fragmento no vacío de cada paquete como estado pulsado; un paquete posterior cuyo último fragmento distinto está vacío lo levanta. Los seis primeros paquetes pegados también se vuelcan en bruto al registro (`glued-packet raw`) para probar la forma del paquete desde la consola, no adivinarla. Al iniciar también se registran los nodos HID-over-Bluetooth en `/dev` (`DEV bluetooth`): Control Hub lee solo USB (`/dev/ugen*`); los teclados Bluetooth se enlazan con el sistema de la PS5, nunca con este payload. **Sin probar en hardware: esta es la build para probar el receptor inalámbrico.**

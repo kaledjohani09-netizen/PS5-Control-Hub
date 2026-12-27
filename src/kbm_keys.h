@@ -25,6 +25,7 @@
 #define KBM_KEY_UP    0x52
 #define KBM_KEY_LGUI  0xE3
 #define KBM_KEY_RGUI  0xE7
+#define KBM_KEY_F2   0x3B   /* PS/home button by default (v0.28.9) */
 #define KBM_KEY_F6   0x3F
 #define KBM_KEY_F7   0x40
 #define KBM_KEY_F8   0x41

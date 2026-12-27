@@ -142,10 +142,10 @@ def load_profile(path, kind):
     # arrows are a secondary movement key, unless the PC version uses them on foot for something else
     taken = {k for (aid, _, _, k1, k2, lay) in out if not aid.startswith("move_") and lay in (0, 2) for k in (k1, k2) if k}
     out = [(aid, lab, m, k1, 0 if (aid.startswith("move_") and k2 in taken) else k2, lay) for (aid, lab, m, k1, k2, lay) in out]
-    if any(k in taken for k in ((KEYS["LGUI"], KEYS["RGUI"]) + (() if d.get("no_auto_move") else (KEYS["W"], KEYS["A"], KEYS["S"], KEYS["D"])))):
-        die(f"{path}: uses W/A/S/D on foot or the Windows keys (reserved for movement / PS button)")
+    if any(k in taken for k in ((KEYS["F2"],) + (() if d.get("no_auto_move") else (KEYS["W"], KEYS["A"], KEYS["S"], KEYS["D"])))):
+        die(f"{path}: uses W/A/S/D on foot or F2 (reserved for movement / PS button)")
     used.add("ps")
-    out.append(("ps", "Botón PS", BTN["PS"], KEYS["LGUI"], KEYS["RGUI"], 2))
+    out.append(("ps", "Botón PS", BTN["PS"], KEYS["F2"], 0, 2))
     if "create" not in used and not any(m == BTN["CREATE"] for (_, _, m, _, _, _) in out):
         used.add("create")   # issue #1: Create (Share) can always be bound, unbound by default
         out.append(("create", "Create (Share)", BTN["CREATE"], 0, 0, 2))

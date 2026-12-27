@@ -56,7 +56,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.8"
+#define KBM_VERSION "0.28.9"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -345,6 +345,12 @@ static void load_config(void) {
      * kbm_migrate.h) before parsing, and save back so it happens once. */
     if (kbm_fix_stale_stellar_map(buf)) {
         KLOG("config: fixed stale Stellar Blade mouse map (rapido=MOUSE2, fuerte=MOUSE1)\n");
+        g_cfg_dirty = 1;
+    }
+    /* v0.28.9: PS/home moved to F2 (see kbm_migrate.h). */
+    int ps_fixed = kbm_fix_ps_home_f2(buf);
+    if (ps_fixed) {
+        KLOG("config: PS/home key moved to F2 in %d saved profile(s)\n", ps_fixed);
         g_cfg_dirty = 1;
     }
     int applied = kbm_config_parse(&g_cfg, buf);

@@ -343,7 +343,7 @@ int kbm_custom_load(KbmConfig *c, const char *json, size_t len, char *err, size_
             KbmAction *a = &np.a[np.n];
             memset(a, 0, sizeof(*a));
             snprintf(a->id, sizeof(a->id), "%s", kbm_profile_action(&np, "ps") ? "ps_button" : "ps");
-            a->out = KBM_BTN_PS; a->layer = KBM_LAYER_BOTH; a->key[0] = KBM_KEY_LGUI; a->key[1] = KBM_KEY_RGUI;
+            a->out = KBM_BTN_PS; a->layer = KBM_LAYER_BOTH; a->key[0] = KBM_KEY_F2; a->key[1] = KBM_KEY_NONE;
             snprintf(txt[np.n].label, sizeof(txt[0].label), "Botón PS");
             snprintf(txt[np.n].label_en, sizeof(txt[0].label_en), "PS button");
             ++np.n;

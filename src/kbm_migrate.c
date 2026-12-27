@@ -96,3 +96,25 @@ int kbm_fix_stale_stellar_map(char *text) {
     p2[sizeof(old2) - 2] = '1';
     return 1;
 }
+
+/* v0.28.9: the PS/home button default moved from the Windows keys to F2.
+ * A saved config.ini still carries the old pair key.ps=LGUI,RGUI in every
+ * profile section; rewriting only that exact value (any section) to
+ * key.ps=F2,NONE keeps the user's console on the new default without
+ * touching anything they customised. Length differs (LGUI,RGUI vs F2,NONE),
+ * so this rebuilds the text in place with memmove and NUL-terminates. */
+int kbm_fix_ps_home_f2(char *text) {
+    static const char oldv[] = "key.ps=LGUI,RGUI";
+    static const char newv[] = "key.ps=F2,NONE";
+    if (!text) return 0;
+    int changed = 0;
+    char *p = text;
+    while ((p = strstr(p, oldv)) != NULL) {
+        size_t tail = strlen(p + sizeof(oldv) - 1);
+        memmove(p + sizeof(newv) - 1, p + sizeof(oldv) - 1, tail + 1);
+        memcpy(p, newv, sizeof(newv) - 1);
+        p += sizeof(newv) - 1;
+        ++changed;
+    }
+    return changed;
+}
