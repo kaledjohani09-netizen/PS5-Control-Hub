@@ -126,11 +126,11 @@ int kbm_mouse(KbmEngine *e, int owner, const uint8_t *r, size_t n, uint64_t t_ns
     int any = (r[0] & 0x1f) || r[1] || r[2] || (n >= 4 && r[3]);
     if (e->mouse_owner >= 0 && e->mouse_owner != owner) {
         /* Steal ownership if this report moves/buttons and the other mouse
-         * has had no ACTIVE report for >1.5 s (its worker died without
+         * has had no ACTIVE report for >4 s (its worker died without
          * disconnect, or it floods idle reports while a button looks
          * stuck). Idle reports from the owner do NOT refresh the timer.
          * Without this, a second mouse can be rejected forever (rej=all). */
-        int stale = (t_ns > e->mouse_last_ns) && (t_ns - e->mouse_last_ns > 1500000000ull);
+        int stale = (t_ns > e->mouse_last_ns) && (t_ns - e->mouse_last_ns > 4000000000ull);
         if (!any || (!mouse_idle(e) && !stale)) return 0;  /* idle report, or a button held on the other mouse */
         if (e->mouse_owner >= 0 && e->mouse_owner != owner) {
             for (int b = 0; b < 5; ++b) { e->down[KBM_KEY_MOUSE1 + b] = 0; e->suppress[KBM_KEY_MOUSE1 + b] = 0; }

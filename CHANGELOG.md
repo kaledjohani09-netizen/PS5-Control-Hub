@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.3: glued 64-byte keyboard reports are split into boot reports
+
+- Some receivers (e.g. `1a2c:7fff` on firmware 14.23) return one 64-byte packet containing eight 8-byte boot keyboard reports back to back. They were dropped as non-boot "macro" reports, so the keyboard never worked even though reports arrived (`act=0` always). Now such packets are split and fed report-by-report, so presses and releases survive. Mouse-owner steal time raised to 4 s to reduce ping-pong between two mice on the same console.
+
 ## v0.28.2: mouse-only activation and mouse-owner steal
 
 - Auto-activation now triggers on mouse activity alone. Previously it waited for keyboard **and** mouse activity, so receivers whose keyboard half never sends usable boot reports (report protocol, or >8-byte macro reports) left `vda=0` forever and nothing reached the game. Mouse-only activation keeps `auto_activate` semantics and the standby/F8/F12 paths unchanged.

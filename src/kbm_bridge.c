@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.2"
+#define KBM_VERSION "0.28.3"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -879,6 +879,25 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     KbmSinkCtx *c = (KbmSinkCtx *)user;
     int ok, active = 0, captured = -1;
     uint8_t fixed[4];
+    /* Glued boot reports: some receivers (1a2c:7fff on FW 14.23) return one
+     * 64-byte packet holding eight 8-byte boot keyboard reports back to
+     * back. Split it and feed each report in order (same timestamp), so
+     * presses/releases survive instead of being dropped as "macro keys".
+     * Only the LAST chunk matters for held keys; earlier chunks give the
+     * press/release edges in between. */
+    if (kind == KBM_KIND_KEYBOARD && len > 8 && len % 8 == 0 && len <= 64) {
+        if (!c->kb_drop_logged) {
+            c->kb_drop_logged = 1;
+            KLOG("worker %d: splitting %u-byte glued keyboard reports into %u boot reports\n",
+                 c->owner, (unsigned)len, (unsigned)(len / 8));
+        }
+        int any_active = 0;
+        for (uint32_t off = 0; off < len; off += 8) {
+            int r = on_report(user, kind, buf + off, 8, t_ns);
+            if (r > 0) any_active = 1;
+        }
+        return any_active ? 1 : 0;
+    }
     if (kind == KBM_KIND_KEYBOARD && kbm_keyboard_ignore(len, c->has_mouse)) {
         if (!c->kb_drop_logged) {
             c->kb_drop_logged = 1;

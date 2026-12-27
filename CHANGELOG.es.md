@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.3: los informes de teclado pegados de 64 bytes se dividen en informes boot
+
+- Algunos receptores (p. ej. `1a2c:7fff` en firmware 14.23) devuelven un paquete de 64 bytes con ocho informes boot de teclado de 8 bytes seguidos. Se descartaban como informes macro no boot, así que el teclado nunca funcionaba aunque llegaban informes (`act=0` siempre). Ahora esos paquetes se dividen y se alimentan informe por informe.
+
 ## v0.28.2: activación solo con mouse y robo de propiedad del mouse
 
 - La activación automática ahora se dispara solo con actividad del mouse. Antes esperaba teclado **y** mouse, así que los receptores sin informes boot de teclado utilizables dejaban `vda=0` para siempre.
