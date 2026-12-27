@@ -123,11 +123,23 @@ int kbm_keyboard(KbmEngine *e, int owner, const uint8_t *r, size_t n) {
 
 int kbm_mouse(KbmEngine *e, int owner, const uint8_t *r, size_t n, uint64_t t_ns) {
     if (!r || n < 3 || owner < 0) return 0;
+    int any = (r[0] & 0x1f) || r[1] || r[2] || (n >= 4 && r[3]);
     if (e->mouse_owner >= 0 && e->mouse_owner != owner) {
-        int any = (r[0] & 0x1f) || r[1] || r[2] || (n >= 4 && r[3]);
-        if (!any || !mouse_idle(e)) return 0;             /* idle report, or a button held on the other mouse */
+        /* Steal ownership if this report moves/buttons and the other mouse
+         * has had no ACTIVE report for >1.5 s (its worker died without
+         * disconnect, or it floods idle reports while a button looks
+         * stuck). Idle reports from the owner do NOT refresh the timer.
+         * Without this, a second mouse can be rejected forever (rej=all). */
+        int stale = (t_ns > e->mouse_last_ns) && (t_ns - e->mouse_last_ns > 1500000000ull);
+        if (!any || (!mouse_idle(e) && !stale)) return 0;  /* idle report, or a button held on the other mouse */
+        if (e->mouse_owner >= 0 && e->mouse_owner != owner) {
+            for (int b = 0; b < 5; ++b) { e->down[KBM_KEY_MOUSE1 + b] = 0; e->suppress[KBM_KEY_MOUSE1 + b] = 0; }
+            e->ring_n = 0;
+            e->wheel_up_until = e->wheel_down_until = 0;
+        }
     }
     e->mouse_owner = owner;
+    if (any) e->mouse_last_ns = t_ns;   /* only active reports refresh the steal timer */
     for (int b = 0; b < 5; ++b) {
         int d = (r[0] >> b) & 1;
         if (d != e->down[KBM_KEY_MOUSE1 + b]) press_edge(e, (uint8_t)(KBM_KEY_MOUSE1 + b), d);
@@ -163,6 +175,7 @@ void kbm_disconnect(KbmEngine *e, int owner) {
     }
     if (e->mouse_owner == owner) {
         e->mouse_owner = -1;
+        e->mouse_last_ns = 0;
         for (int c = KBM_KEY_MOUSE1; c <= KBM_KEY_MOUSE5; ++c) { e->down[c] = 0; e->suppress[c] = 0; }
         e->ring_n = 0;
         e->wheel_up_until = e->wheel_down_until = 0;

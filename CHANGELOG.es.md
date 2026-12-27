@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.2: activación solo con mouse y robo de propiedad del mouse
+
+- La activación automática ahora se dispara solo con actividad del mouse. Antes esperaba teclado **y** mouse, así que los receptores sin informes boot de teclado utilizables dejaban `vda=0` para siempre.
+- Un segundo mouse ya no queda rechazado para siempre: la propiedad se transfiere si el otro mouse lleva >1,5 s en silencio.
+- Diagnóstico: el primer informe largo de teclado (>8 bytes) ignorado se registra con sus primeros 8 bytes (`long-kb sample`).
+
 ## v0.28.1: receptores de teclado que rechazan SET_PROTOCOL
 
 - Algunos receptores combinados (p. ej. `1a2c:7fff` en firmware 14.23) rechazan todo `SET_PROTOCOL(boot)` con EIO aunque ya envían informes boot de 8 bytes. El worker se rendía, reintentaba para siempre y nunca se creaba el mando virtual (`vda=0`), así que no funcionaban ni el teclado ni el mouse aunque llegaban informes del mouse. Ahora: si el SET es rechazado pero `GET_PROTOCOL` dice boot (0) o no responde (-1), el worker continúa; y si la mitad del teclado aún falla, sigue solo con el mouse en vez de morir. Los informes se siguen validando, así que un dispositivo atascado en report protocol sigue fallando de forma segura.

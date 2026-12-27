@@ -79,6 +79,7 @@ typedef struct {
     int keyboard_owner, mouse_owner;
     struct { uint64_t t; int16_t dx, dy; } ring[KBM_MOUSE_RING];
     unsigned ring_n, ring_head;
+    uint64_t mouse_last_ns;   /* last accepted mouse report (owner steal when busy) */
     uint64_t wheel_up_until, wheel_down_until;
     /* capture: next NEW key/mouse-button press is reported instead of mapped */
     /* pointer mode (PS5 browser): mouse -> left stick cursor, LMB = cross,

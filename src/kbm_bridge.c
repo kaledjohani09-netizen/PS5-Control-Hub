@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.1"
+#define KBM_VERSION "0.28.2"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -883,6 +883,10 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         if (!c->kb_drop_logged) {
             c->kb_drop_logged = 1;
             KLOG("worker %d: ignoring %u-byte keyboard reports (not boot key reports; macro keys of a mouse?)\n", c->owner, (unsigned)len);
+            if (len >= 8 && len <= 32) {
+                KLOG("worker %d: long-kb sample len=%u bytes=%02x %02x %02x %02x %02x %02x %02x %02x\n",
+                     c->owner, (unsigned)len, buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7]);
+            }
         }
         return 0;
     }
@@ -1030,13 +1034,17 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         if (active && g_mouse_activity++ == 0) KLOG("mouse activity confirmed\n");
         if (c->mouse_logged < 5) { ++c->mouse_logged; KLOG("mouse sample #%u (take %d) len=%u bytes=%02x %02x %02x %02x\n", c->mouse_logged, g_take_count, (unsigned)len, buf[0], buf[1], buf[2], len > 3 ? buf[3] : 0); }
     }
-    if (!KBM_DIAG_ONLY && !g_activation_requested && g_keyboard_activity && g_mouse_activity) {
+    /* Auto-activate on mouse activity alone too: some receivers never send
+     * usable keyboard reports (report protocol / >8-byte macro reports), so
+     * waiting for keyboard+mouse leaves vda=0 forever (seen on FW 14.23). */
+    if (!KBM_DIAG_ONLY && !g_activation_requested && g_mouse_activity) {
         pthread_mutex_lock(&g_lock);
         int autoa = g_cfg.auto_activate && !g_standby;
         pthread_mutex_unlock(&g_lock);
         if (autoa) {
             g_activation_requested = 1;
-            KLOG("keyboard+mouse validated: auto-activating virtual DualSense (no F8 needed)\n");
+            KLOG("mouse validated: auto-activating virtual DualSense (no F8 needed)%s\n",
+                 g_keyboard_activity ? "" : " [keyboard not seen yet; mouse-only]");
         }
     }
     return active ? 1 : 0;

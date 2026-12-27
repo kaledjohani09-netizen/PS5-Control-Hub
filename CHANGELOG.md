@@ -2,6 +2,12 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.2: mouse-only activation and mouse-owner steal
+
+- Auto-activation now triggers on mouse activity alone. Previously it waited for keyboard **and** mouse activity, so receivers whose keyboard half never sends usable boot reports (report protocol, or >8-byte macro reports) left `vda=0` forever and nothing reached the game. Mouse-only activation keeps `auto_activate` semantics and the standby/F8/F12 paths unchanged.
+- A second mouse is no longer rejected forever when the first mouse looks "busy" (e.g. a wired mouse flooding idle reports while a button state looks stuck, or its worker died without releasing ownership). Ownership now transfers when the other mouse has been silent for >1.5 s, clearing its buttons/wheel state.
+- Diagnostics: the first ignored long (>8-byte) keyboard report is logged with its first 8 bytes (`long-kb sample`) to identify report-protocol/macro keyboards.
+
 ## v0.28.1: keyboard receivers that refuse SET_PROTOCOL
 
 - Some combo receivers (e.g. `1a2c:7fff` on firmware 14.23) STALL every `SET_PROTOCOL(boot)` with EIO while already sending plain 8-byte boot reports. The worker gave up, retried forever, and no virtual pad was ever created (`vda=0`), so neither keyboard nor mouse worked even though mouse reports arrived. Now: if the SET is refused but `GET_PROTOCOL` says boot (0) or does not answer (-1), the worker continues; and if the keyboard half still fails, it runs mouse-only instead of dying. Reports stay validated downstream, so a device stuck in report protocol still fails safe.
