@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.30: Arabic camscan messages
+
+## v0.29: mouse flick fix and camscan
+
 ## v0.28.9: F2 is now the PS/home button (opens the PS5 game menu)
 
 - Requested on the tester's FW 14.23 console: the PS/home button now defaults to **F2** in every built-in and custom profile (was the Windows keys LGUI/RGUI, which many keyboards/receivers never send). A saved `config.ini` with the old `key.ps=LGUI,RGUI` is rewritten to `key.ps=F2,NONE` automatically on load. The two built-in actions that used F2 moved to free keys: GTA VI free-cam is now **KP1**, Hogwarts spell-set 2 is now **F5**. Includes the v0.28.8 wireless-receiver fix (held keys latched from glued 64-byte packets, raw packet log, Bluetooth probe at startup). **Untested on hardware: this is the build to test the wireless receiver and F2 with.**

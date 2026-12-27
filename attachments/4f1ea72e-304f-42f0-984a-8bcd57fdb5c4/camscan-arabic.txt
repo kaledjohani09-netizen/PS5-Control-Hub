@@ -1,0 +1,94 @@
+إشعارات camscan بالعربي
+الملف: tools/camscan/camscan.c
+لكل سطر: ابحث عن النص الأول (بعلامات التنصيص) واستبدله بالثاني في كل مكان يظهر فيه.
+لا تغير أي شي ثاني، وخل علامات %u و %s و %llu و %d مثل ما هي.
+
+1) ابحث:
+"camscan: go into gameplay, tilt the camera a bit DOWN, then hands off (30 s)"
+استبدل:
+"ادخل اللعب وميل الكاميرا شوي لتحت ثم ارفع يدك (30 ث)"
+
+2) ابحث:
+"camscan: first scan, can take several minutes. Do not touch"
+استبدل:
+"الفحص الأول ممكن يطول دقائق. لا تلمس"
+
+3) ابحث:
+"camscan: %llu GB, %u candidates. Keep still"
+استبدل:
+"فحصت %llu جيجا، المرشحين %u. لا تتحرك"
+
+4) ابحث:
+"camscan: scanned %llu MB, %u candidates%s"
+استبدل:
+"خلص الفحص: %llu ميجا، المرشحين %u%s"
+
+5) ابحث:
+" (list full, some skipped)"
+استبدل:
+" (القائمة امتلت)"
+
+6) ابحث:
+"camscan: %s (%d s)"
+استبدل:
+"%s (%d ث)"
+
+7) ابحث:
+"camscan: reading, do not touch"
+استبدل:
+"أقرأ الحين، لا تلمس"
+
+8) ابحث:
+"camscan: the game closed"
+استبدل:
+"اللعبة انقفلت"
+
+9) ابحث:
+"camscan: Stellar Blade (%s) is not running"
+استبدل:
+"ستيلر بليد (%s) مو شغالة"
+
+10) ابحث:
+"camscan: no page table access on this firmware"
+استبدل:
+"ما أقدر أقرأ الذاكرة على هذا الإصدار"
+
+11) ابحث:
+"camscan: not enough memory"
+استبدل:
+"الذاكرة ما تكفي"
+
+12) ابحث:
+"turn the camera LEFT a quarter turn, then stop"
+استبدل:
+"لف الكاميرا يسار ربع لفة ثم وقف"
+
+13) ابحث:
+"turn the camera RIGHT, then stop"
+استبدل:
+"لف الكاميرا يمين ثم وقف"
+
+14) ابحث:
+"look UP a little, then stop"
+استبدل:
+"ناظر فوق شوي ثم وقف"
+
+15) ابحث:
+"look DOWN a little, then stop"
+استبدل:
+"ناظر تحت شوي ثم وقف"
+
+16) ابحث:
+"hands off"
+استبدل:
+"ارفع يدك"
+
+17) ابحث:
+"camscan: done, %u candidates. Send /data/camscan.txt"
+استبدل:
+"خلصت. المرشحين %u. ارسل الملف /data/camscan.txt"
+
+بعدها عشان البناء ياخذ التعديل (لازم إصدار جديد):
+- src/kbm_bridge.c: غير KBM_VERSION من "0.29" إلى "0.30"
+- CHANGELOG.md: أضف فوق سطر ## v0.29 السطر:  ## v0.30: Arabic camscan messages
+- ادفع، ثم Actions > Release > Run workflow واكتب v0.30

@@ -66,6 +66,7 @@ make -C "$UPSTREAM/payload" clean all TARGET=ps5-control-hub-diag-$TAG.elf KBM_C
 cp "$UPSTREAM/payload/ps5-control-hub-diag-$TAG.elf" "$OUT/"
 make -C "$UPSTREAM/payload" clean all TARGET=ps5-control-hub-$TAG.elf KBM_CFLAGS=-DKBM_DIAG_ONLY=0
 cp "$UPSTREAM/payload/ps5-control-hub-$TAG.elf" "$OUT/"
+"$SDK/bin/prospero-clang" -O2 -Wall -o "$OUT/ps5-control-hub-camscan.elf" "$ROOT/tools/camscan/camscan.c" -lkernel_sys || echo "WARNING: camscan did not build"
 
 printf '\n[6/7] Armando carpeta para el autoarranque de etaHEN...\n'
 rm -rf "$OUT/homebrew" "$OUT/etaHEN"
