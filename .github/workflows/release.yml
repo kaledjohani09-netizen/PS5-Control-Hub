@@ -61,7 +61,7 @@ jobs:
           git clone https://github.com/ps5-payload-dev/sdk.git /tmp/sdk-src
           git -C /tmp/sdk-src checkout "$SDK_MASTER_SHA"
           make -C /tmp/sdk-src/crt clean all
-          cp /tmp/sdk-src/crt/crt1.o /tmp/sdk-src/crt/crti.o /tmp/sdk-src/crt/crtn.o \
+          sudo cp /tmp/sdk-src/crt/crt1.o /tmp/sdk-src/crt/crti.o /tmp/sdk-src/crt/crtn.o \
              /tmp/sdk-src/crt/crtbegin.o /tmp/sdk-src/crt/crtend.o \
              /tmp/sdk-src/crt/crtbeginS.o /tmp/sdk-src/crt/crtendS.o \
              /opt/ps5-payload-sdk/target/lib/
