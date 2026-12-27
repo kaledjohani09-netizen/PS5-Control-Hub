@@ -17,8 +17,15 @@ permissions:
   contents: write
 
 env:
-  SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip
-  SDK_SHA256: 8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da
+  # Latest published SDK zip is v0.50 (2026-11-19), but it does NOT contain
+  # 14.23/14.42 yet (checked: crt1.o lacks 0x14230000 / 0x14420000).
+  # Those were added on SDK master after v0.50:
+  #   6dfb63e Added 14.23 Support, dfcd88c Added 14.42 Support (HEAD).
+  # So: install v0.50, then rebuild crt1.o from SDK master and overwrite.
+  # This keeps the published stubs/libs and adds 14.00-14.42 incl. 14.23.
+  SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip
+  SDK_SHA256: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
+  SDK_MASTER_SHA: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
 
 jobs:
   release:
@@ -48,6 +55,19 @@ jobs:
           wget -q "$SDK_URL" -O /tmp/sdk.zip
           echo "$SDK_SHA256  /tmp/sdk.zip" | sha256sum --check --strict
           sudo unzip -q /tmp/sdk.zip -d /opt
+          # Rebuild crt1.o from SDK master (has 14.23 + 14.42) and install it
+          # over the v0.50 one. Fail loudly if 14.23 is missing afterwards.
+          rm -rf /tmp/sdk-src
+          git clone https://github.com/ps5-payload-dev/sdk.git /tmp/sdk-src
+          git -C /tmp/sdk-src checkout "$SDK_MASTER_SHA"
+          make -C /tmp/sdk-src/crt clean all
+          cp /tmp/sdk-src/crt/crt1.o /tmp/sdk-src/crt/crti.o /tmp/sdk-src/crt/crtn.o \
+             /tmp/sdk-src/crt/crtbegin.o /tmp/sdk-src/crt/crtend.o \
+             /tmp/sdk-src/crt/crtbeginS.o /tmp/sdk-src/crt/crtendS.o \
+             /opt/ps5-payload-sdk/target/lib/
+          python3 -c "import sys; d=open('/opt/ps5-payload-sdk/target/lib/crt1.o','rb').read(); sys.exit(0 if (b'\x00\x00\x23\x14' in d and b'\x00\x00\x42\x14' in d) else 1)" \
+            || { echo "::error::rebuilt crt1.o still lacks 14.23/14.42 support"; exit 1; }
+          echo "SDK crt1.o now contains firmware 14.23 (0x14230000) and 14.42 (0x14420000)"
       - name: Playwright for the page test
         run: |
           npm install --no-save playwright@1.47.2
