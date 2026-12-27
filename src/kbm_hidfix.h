@@ -25,12 +25,17 @@
 typedef struct {
     int mode;             /* KBM_MFMT_* */
     int known;            /* listed device: never switches back */
+    int phantom;          /* mouse endpoint never carries real mouse reports (see .c) */
     unsigned run;         /* reports in a row that look like the 16-bit layout */
     uint8_t last[4];      /* bytes 4-7 of the previous report */
     int carry_x, carry_y;
 } KbmMouseFmt;
 
 void kbm_mouse_fmt_init(KbmMouseFmt *f, uint16_t vid, uint16_t pid);
+/* 1 = this device's mouse endpoint must be ignored completely: its reports
+ * are not mouse reports at all, and feeding them to the engine fakes stuck
+ * mouse buttons (auto-attacks) and steals mouse ownership from a real mouse. */
+int kbm_mouse_phantom(const KbmMouseFmt *f);
 /* Returns 1 and writes a 4-byte boot report to out when the report must be
  * converted; 0 to use the original report as it is. *switched is set to the new
  * mode when the mode changed on this report (for a log line), else 0. */

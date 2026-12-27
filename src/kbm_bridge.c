@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28.5"
+#define KBM_VERSION "0.28.6"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -340,6 +340,12 @@ static void load_config(void) {
     close(fd);
     if (n <= 0) { g_cfg_dirty = 1; return; }
     buf[n] = 0;
+    /* v0.28.6: fix a saved pre-v0.28.5 Stellar Blade mouse map (see
+     * kbm_migrate.h) before parsing, and save back so it happens once. */
+    if (kbm_fix_stale_stellar_map(buf)) {
+        KLOG("config: fixed stale Stellar Blade mouse map (rapido=MOUSE2, fuerte=MOUSE1)\n");
+        g_cfg_dirty = 1;
+    }
     int applied = kbm_config_parse(&g_cfg, buf);
     KLOG("config loaded: %d settings, default profile=%s, %d remembered games\n",
          applied, g_cfg.default_profile, g_cfg.n_titles);
@@ -1116,6 +1122,8 @@ static void *device_thread(void *arg) {
     ctx.has_mouse = l->mouse_ep >= 0;
     kbm_mouse_fmt_init(&ctx.mfmt, w->vid, w->pid);
     if (ctx.mfmt.known) KLOG("worker %d: mouse sends 16-bit X/Y despite boot protocol (%04x:%04x)\n", w->idx, w->vid, w->pid);
+    if (kbm_mouse_phantom(&ctx.mfmt))
+        KLOG("worker %d: %04x:%04x mouse endpoint mirrors the keyboard channel (no real mouse reports); ignoring it so it cannot fake stuck buttons or steal the camera\n", w->idx, w->vid, w->pid);
     KLOG("worker %d %s %04x:%04x%s keyboard=%d/0x%x mouse=%d/0x%x\n", w->idx, w->path, w->vid, w->pid,
          (w->vid == KBM_LOGITECH_VID && w->pid == KBM_LOGITECH_PID) ? " (Logitech receiver)" : "",
          l->keyboard_iface, l->keyboard_ep & 0xff, l->mouse_iface, l->mouse_ep & 0xff);
@@ -1149,6 +1157,13 @@ static void *device_thread(void *arg) {
     if (!kb_ok && !mouse_ok) goto done;
     if (!kb_ok) KLOG("worker %d: keyboard unusable, continuing MOUSE-ONLY\n", w->idx);
     if (!mouse_ok) KLOG("worker %d: mouse unusable, continuing KEYBOARD-ONLY\n", w->idx);
+    /* Phantom mouse (1a2c:7fff): its endpoint mirrors the keyboard packets.
+     * Reading it as a mouse fakes permanently held buttons (auto-attacks)
+     * and steals mouse ownership from a real mouse. Never open it. */
+    if (kbm_mouse_phantom(&ctx.mfmt) && mouse_ok) {
+        mouse_ok = 0;
+        KLOG("worker %d: mouse endpoint ignored (phantom mirror of the keyboard channel)\n", w->idx);
+    }
     {
         int a = l->keyboard_iface, b = l->mouse_iface;
         int kd = a >= 0 && ioctl(fd, USB_IFACE_DRIVER_ACTIVE, &a) == 0;

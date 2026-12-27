@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28.6: the 1a2c:7fff receiver's phantom mouse no longer fakes attacks
+
+- The AULA 2.4G receiver (`1a2c:7fff`, FW 14.23) mirrors its keyboard packets on its mouse endpoint too (packets starting `01`/`03`). Read as mouse reports those look like permanently held left/right buttons: the character auto-attacks with no input, WASD looks like attacks, and the phantom owner rejects the real mouse 100% so the camera dies. That mouse endpoint is now never opened. A second mouse's real motion also steals the camera at once (button-only reports still never steal, so two live mice cannot ping-pong). A saved pre-v0.28.5 Stellar Blade mouse map in config.ini is fixed automatically on load.
+
 ## v0.28.5: glued keyboard packets no longer repeat attacks
 
 - When a glued 64-byte keyboard packet was split, its repeated padding chunks recreated press edges, so pressing a key (e.g. W) made the character attack on its own and the mouse seemed ignored. Identical consecutive chunks are now skipped. Stellar Blade mouse map also swapped so left click is the heavy attack and right click the light one, matching PC feel.

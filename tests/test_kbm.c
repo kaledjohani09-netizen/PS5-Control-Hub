@@ -715,11 +715,14 @@ static void test_two_devices(void) {
     assert(kbm_keyboard(&e, 1, side, 8) == 1 && e.keyboard_owner == 1 && e.down[0x2c]);   /* side button = Space */
     assert(kbm_keyboard(&e, 1, none, 8) == 1 && !e.down[0x2c]);
     assert(kbm_keyboard(&e, 0, w, 8) == 1 && e.keyboard_owner == 0);           /* and back */
-    /* a held mouse button keeps the mouse on its device */
+    /* a held mouse button alone does not lock out the other mouse */
     assert(kbm_mouse(&e, 1, m_click, 4, 4000) == 1 && e.down[KBM_KEY_MOUSE1]);
-    assert(kbm_mouse(&e, 0, m_move, 4, 5000) == 0 && e.mouse_owner == 1);
-    assert(kbm_mouse(&e, 1, m_up, 4, 6000) == 1 && !e.down[KBM_KEY_MOUSE1]);
+    assert(kbm_mouse(&e, 0, m_move, 4, 5000) == 1 && e.mouse_owner == 0 && !e.down[KBM_KEY_MOUSE1]);   /* real motion steals at once, stuck button cleared */
+    assert(kbm_mouse(&e, 1, m_up, 4, 6000) == 0 && e.mouse_owner == 0);   /* button-only release never steals back */
+    assert(kbm_mouse(&e, 1, m_move, 4, 6500) == 1 && e.mouse_owner == 1); /* real motion takes it back */
     assert(kbm_mouse(&e, 0, m_move, 4, 7000) == 1 && e.mouse_owner == 0);
+    /* button-only reports from a second mouse never steal (no ping-pong) */
+    assert(kbm_mouse(&e, 1, m_click, 4, 8000) == 0 && e.mouse_owner == 0 && !e.down[KBM_KEY_MOUSE1]);
 }
 
 static void test_xbox_pad(void) {
@@ -950,6 +953,13 @@ static void test_hid_fixes(void) {
     assert(kbm_keyboard_ignore(16, 1));        /* macro-key interface of a mouse receiver */
     assert(!kbm_keyboard_ignore(16, 0));       /* plain keyboard: read the first 8 bytes as before */
     assert(kbm_keyboard_ignore(4, 0));
+    /* 1a2c:7fff (AULA 2.4G receiver): the mouse endpoint mirrors the keyboard
+     * channel (packets start 0x01/0x03) -- it must never be fed as a mouse,
+     * or it fakes permanently held buttons and steals the camera. */
+    kbm_mouse_fmt_init(&f, 0x1a2c, 0x7fff);
+    assert(kbm_mouse_phantom(&f));
+    kbm_mouse_fmt_init(&f, 0x1bcf, 0x08a0);
+    assert(!kbm_mouse_phantom(&f));            /* ordinary wired mouse: real */
 }
 
 /* v0.22: real DualSense ids from the kernel log, each turned off at most once */

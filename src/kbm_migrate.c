@@ -76,3 +76,23 @@ int kbm_migrate_settings(const char *old_dir, const char *new_dir, char *msg, si
                  errors ? ", some could not be copied" : "");
     return copied;
 }
+
+/* See kbm_migrate.h. Only the exact pre-v0.28.5 pair inside
+ * [profile.stellar_blade] is swapped; everything else is untouched. */
+int kbm_fix_stale_stellar_map(char *text) {
+    static const char sec[] = "[profile.stellar_blade]";
+    static const char old1[] = "key.ataque_rapido=MOUSE1";
+    static const char old2[] = "key.ataque_fuerte=MOUSE2";
+    if (!text) return 0;
+    char *s = strstr(text, sec);
+    if (!s) return 0;
+    char *end = strstr(s + sizeof(sec) - 1, "\n[");   /* next section (or EOF) */
+    char *p1 = strstr(s, old1);
+    char *p2 = strstr(s, old2);
+    if (!p1 || !p2) return 0;
+    if ((end && p1 >= end) || (end && p2 >= end)) return 0;
+    /* both values are single characters: MOUSE1 <-> MOUSE2 */
+    p1[sizeof(old1) - 2] = '2';
+    p2[sizeof(old2) - 2] = '1';
+    return 1;
+}

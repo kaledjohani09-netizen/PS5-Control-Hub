@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28.6: el mouse fantasma del receptor 1a2c:7fff ya no finge ataques
+
+- El receptor AULA 2.4G (`1a2c:7fff`, FW 14.23) repite sus paquetes de teclado en su endpoint de mouse (paquetes que empiezan con `01`/`03`). Leídos como mouse parecen botones permanentemente pulsados: la personaje ataca sola, WASD parece ataques y el propietario fantasma rechaza el mouse real al 100%. Ese endpoint ya no se abre. El movimiento real de un segundo mouse también recupera la cámara al instante.
+
 ## v0.28.5: los paquetes de teclado pegados ya no repiten ataques
 
 - Al dividir un paquete pegado de 64 bytes, los fragmentos repetidos recreaban pulsaciones, así que al presionar una tecla la personaje atacaba sola. Ahora se omiten fragmentos idénticos consecutivos.

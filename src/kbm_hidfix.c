@@ -9,11 +9,28 @@ static const struct { uint16_t vid, pid; } k_hid16[] = {
     { 0x1532, 0x00b9 },          /* Razer Basilisk V3 X HyperSpeed receiver (issue #4) */
 };
 
+/* Receivers whose "mouse" endpoint never carries a real mouse: it mirrors
+ * the keyboard channel. On the user's 1a2c:7fff (AULA 2.4G receiver, FW
+ * 14.23) the mouse endpoint sends the same 64-byte packets as the keyboard
+ * endpoint, starting with byte 0x01 or 0x03. Read as boot mouse reports,
+ * 0x01 = left button held and 0x03 = both buttons held, forever: the game
+ * auto-attacks with no input, WASD looks like attacks, and the phantom
+ * owner blocks the real wired mouse's camera (rej=100%). The receiver's
+ * own mouse (if any) arrives on the keyboard endpoint's packet stream.
+ * So: never open / never feed this mouse endpoint. */
+static const struct { uint16_t vid, pid; } k_phantom_mouse[] = {
+    { 0x1a2c, 0x7fff },
+};
+
 void kbm_mouse_fmt_init(KbmMouseFmt *f, uint16_t vid, uint16_t pid) {
     memset(f, 0, sizeof(*f));
     for (size_t i = 0; i < sizeof(k_hid16) / sizeof(k_hid16[0]); ++i)
         if (k_hid16[i].vid == vid && k_hid16[i].pid == pid) { f->mode = KBM_MFMT_HID16; f->known = 1; }
+    for (size_t i = 0; i < sizeof(k_phantom_mouse) / sizeof(k_phantom_mouse[0]); ++i)
+        if (k_phantom_mouse[i].vid == vid && k_phantom_mouse[i].pid == pid) f->phantom = 1;
 }
+
+int kbm_mouse_phantom(const KbmMouseFmt *f) { return f && f->phantom; }
 
 static int clamp_carry(int *carry, int v) {
     v += *carry;
