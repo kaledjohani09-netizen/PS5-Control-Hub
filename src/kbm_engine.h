@@ -48,6 +48,9 @@
 #define KBM_LAYER_BIT(l)  (1u << (l))
 
 #define KBM_MOUSE_RING 64
+/* Flick carry: motion beyond full stick is kept and sent afterwards, at most
+ * this many ms of full deflection. 0 = off. */
+#define KBM_CARRY_MS 80
 
 typedef struct {
     uint32_t buttons;
@@ -79,6 +82,8 @@ typedef struct {
     int keyboard_owner, mouse_owner;
     struct { uint64_t t; int16_t dx, dy; } ring[KBM_MOUSE_RING];
     unsigned ring_n, ring_head;
+    uint64_t frame_last_ns;   /* previous kbm_frame (flick carry) */
+    int64_t carry_x, carry_y; /* pending motion: stick units * microseconds */
     uint64_t mouse_last_ns;   /* last accepted mouse report (owner steal when busy) */
     uint64_t wheel_up_until, wheel_down_until;
     /* capture: next NEW key/mouse-button press is reported instead of mapped */

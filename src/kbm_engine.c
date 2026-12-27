@@ -138,6 +138,7 @@ int kbm_mouse(KbmEngine *e, int owner, const uint8_t *r, size_t n, uint64_t t_ns
         if (e->mouse_owner >= 0 && e->mouse_owner != owner) {
             for (int b = 0; b < 5; ++b) { e->down[KBM_KEY_MOUSE1 + b] = 0; e->suppress[KBM_KEY_MOUSE1 + b] = 0; }
             e->ring_n = 0;
+            e->carry_x = e->carry_y = 0;
             e->wheel_up_until = e->wheel_down_until = 0;
         }
     }
@@ -181,6 +182,7 @@ void kbm_disconnect(KbmEngine *e, int owner) {
         e->mouse_last_ns = 0;
         for (int c = KBM_KEY_MOUSE1; c <= KBM_KEY_MOUSE5; ++c) { e->down[c] = 0; e->suppress[c] = 0; }
         e->ring_n = 0;
+        e->carry_x = e->carry_y = 0;
         e->wheel_up_until = e->wheel_down_until = 0;
     }
 }
@@ -189,6 +191,7 @@ void kbm_reset_motion(KbmEngine *e) {
     e->dpad_ax = e->dpad_ay = 0;
     e->dpad_mask = 0; e->dpad_until = e->dpad_next = 0;
     e->ring_n = 0;
+    e->carry_x = e->carry_y = 0;
     e->wheel_up_until = e->wheel_down_until = 0;
 }
 
@@ -214,17 +217,12 @@ static long isqrt(long v) {
  * dz = 0 and curve = 0 keep the per-axis behaviour of v0.6-v0.9. */
 static void shape_stick(long sx, long sy, int dz, int curve, int *ox, int *oy) {
     if (!sx && !sy) { *ox = *oy = 0; return; }
-    if (!dz && !curve) {
-        *ox = (int)(sx > 127 ? 127 : sx < -127 ? -127 : sx);
-        *oy = (int)(sy > 127 ? 127 : sy < -127 ? -127 : sy);
-        return;
-    }
     long mag = isqrt(sx * sx + sy * sy);
     if (mag < 1) mag = 1;
     long m = mag > 127 ? 127 : mag;
-    long xn = m * 1024 / 127;                              /* 0..1024 */
+    long xn = (m * 1024 + 63) / 127;                       /* 0..1024 */
     if (curve) xn += (isqrt(xn * 1024) - xn) * curve / 100; /* blend toward sqrt */
-    long out = dz + xn * (127 - dz) / 1024;
+    long out = dz + (xn * (127 - dz) + 512) / 1024;
     if (out > 127) out = 127;
     *ox = (int)(sx * out / mag);
     *oy = (int)(sy * out / mag);
@@ -240,6 +238,30 @@ static int stick_axis(long v_milli, long sens_pct, int ratio_pct, int deadzone) 
     long out = deadzone + mag * (127 - deadzone) / 127;
     if (out > 127) out = 127;
     return (int)(s < 0 ? -out : out);
+}
+
+/* Fast flicks: what did not fit in full stick is sent in the next frames, so the
+ * camera turns as far as the hand moved. */
+static void flick_carry(KbmEngine *e, uint64_t t_ns, long *sx, long *sy) {
+    int64_t dt = e->frame_last_ns && t_ns > e->frame_last_ns ? (int64_t)(t_ns - e->frame_last_ns) / 1000 : 0;
+    e->frame_last_ns = t_ns;
+    if (dt > 20000) dt = 20000;
+    if (dt <= 0) return;
+    if (!e->ring_n || t_ns > e->mouse_last_ns + 150000000ull ||
+        (int64_t)*sx * e->carry_x + (int64_t)*sy * e->carry_y < 0)   /* turned back: forget */
+        e->carry_x = e->carry_y = 0;
+    int64_t wx = *sx + e->carry_x / dt, wy = *sy + e->carry_y / dt;
+    int64_t mag = isqrt((long)(wx * wx + wy * wy)), ox = wx, oy = wy;
+    if (mag > 127) { ox = wx * 127 / mag; oy = wy * 127 / mag; }
+    e->carry_x += (*sx - ox) * dt;
+    e->carry_y += (*sy - oy) * dt;
+    int64_t cap = (int64_t)127 * KBM_CARRY_MS * 1000;
+    if (e->carry_x > cap) e->carry_x = cap;
+    if (e->carry_x < -cap) e->carry_x = -cap;
+    if (e->carry_y > cap) e->carry_y = cap;
+    if (e->carry_y < -cap) e->carry_y = -cap;
+    *sx = (long)ox;
+    *sy = (long)oy;
 }
 
 static int is_mouse_code(int c) { return c >= KBM_KEY_MOUSE1 && c <= KBM_KEY_WHEEL_DOWN; }
@@ -351,6 +373,9 @@ void kbm_frame(KbmEngine *e, uint64_t t_ns, KbmFrame *o) {
     int dz = clampi(e->map.deadzone, 0, 90);
     long stx = vx * sens_pct * 16 / 100000;
     long sty = vy * sens_pct * 16 / 100000 * clampi(e->map.yratio, 25, 400) / 100;
+    if (!stx && vx) stx = vx > 0 ? 1 : -1;             /* very slow aim: don't drop it */
+    if (!sty && vy) sty = vy > 0 ? 1 : -1;
+    flick_carry(e, t_ns, &stx, &sty);
     int rx, ry;
     shape_stick(stx, sty, dz, clampi(e->map.curve, 0, 100), &rx, &ry);
     if (e->map.invert_y) ry = -ry;
